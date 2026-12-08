@@ -1,0 +1,25 @@
+name: Web PubSub issue 23046 validation
+on:
+  push:
+    branches: [validation/webpubsub-23046]
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DOTNET_ROOT: ${{ github.workspace }}/.dotnet
+      MSBUILDTERMINALLOGGER: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Restore pinned SDK and Azure test project
+        run: |
+          ./restore.sh -projects "$PWD/tests/Aspire.Hosting.Azure.Tests/Aspire.Hosting.Azure.Tests.csproj"
+          echo "$PWD/.dotnet" >> "$GITHUB_PATH"
+      - name: Exercise the callback regression against upstream main
+        run: |
+          dotnet test --project tests/Aspire.Hosting.Azure.Tests/Aspire.Hosting.Azure.Tests.csproj \
+            --no-launch-profile -p:SkipNativeBuild=true -p:NuGetAudit=false -- \
+            --filter-method '*.EventHandlerUsingEndpointHostFailsToPublish' \
+            --filter-not-trait 'quarantined=true' --filter-not-trait 'outerloop=true'
