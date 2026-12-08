@@ -1,0 +1,33 @@
+name: YARP issue 23057 validation
+on:
+  push:
+    branches: [validation/yarp-23057]
+permissions:
+  contents: read
+jobs:
+  yarp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DOTNET_ROOT: ${{ github.workspace }}/.dotnet
+      MSBUILDTERMINALLOGGER: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Restore Aspire SDK and test dependencies
+        run: |
+          ./restore.sh -projects tests/Aspire.Hosting.Yarp.Tests/Aspire.Hosting.Yarp.Tests.csproj
+          echo "$PWD/.dotnet" >> "$GITHUB_PATH"
+      - name: Prepare the gateway, backends and YARP image
+        run: |
+          mkdir -p "$RUNNER_TEMP/yarp-smoke-node"
+          cp eng/validation/yarp-23057/YarpSmokeNode.csproj "$RUNNER_TEMP/yarp-smoke-node/"
+          cp eng/validation/yarp-23057/SmokeNodeProgram.cs "$RUNNER_TEMP/yarp-smoke-node/Program.cs"
+          fixture="$RUNNER_TEMP/yarp-smoke-node/YarpSmokeNode.csproj"
+          dotnet build "$fixture" -p:NuGetAudit=false
+          echo "YARP_SMOKE_NODE_PROJECT=$fixture" >> "$GITHUB_ENV"
+          docker pull mcr.microsoft.com/dotnet/nightly/yarp:2.3-preview
+      - name: Run YARP suite and verify every node over HTTP
+        run: |
+          dotnet test --project tests/Aspire.Hosting.Yarp.Tests/Aspire.Hosting.Yarp.Tests.csproj \
+            --no-launch-profile -p:SkipNativeBuild=true -p:NuGetAudit=false -- \
+            --filter-not-trait 'quarantined=true' --filter-not-trait 'outerloop=true'
