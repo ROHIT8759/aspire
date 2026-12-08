@@ -1,11 +1,11 @@
-name: Web PubSub callback verification
+name: Web PubSub Azure publish verification
 on:
   push:
     branches: [validation/webpubsub-23047]
 permissions:
   contents: read
 jobs:
-  verify:
+  publish:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -13,11 +13,14 @@ jobs:
       MSBUILDTERMINALLOGGER: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Restore pinned SDK and deployment test dependencies
+      - name: Restore pinned SDK and Azure test project
         run: |
-          ./restore.sh -projects "$PWD/tests/Aspire.Deployment.EndToEnd.Tests/Aspire.Deployment.EndToEnd.Tests.csproj"
+          ./restore.sh -projects "$PWD/tests/Aspire.Hosting.Azure.Tests/Aspire.Hosting.Azure.Tests.csproj"
           echo "$PWD/.dotnet" >> "$GITHUB_PATH"
-      - name: Build the deployment test project
-        run: dotnet build tests/Aspire.Deployment.EndToEnd.Tests/Aspire.Deployment.EndToEnd.Tests.csproj -p:SkipNativeBuild=true -p:NuGetAudit=false
-      - name: Exercise the generated callback app with a local Web PubSub protocol fixture
-        run: python3 eng/validation/webpubsub-23047-smoke.py tests/Aspire.Deployment.EndToEnd.Tests/AzureWebPubSubDeploymentTests.cs
+      - name: Verify generated deployment graphs and existing Web PubSub tests
+        run: |
+          dotnet test --project tests/Aspire.Hosting.Azure.Tests/Aspire.Hosting.Azure.Tests.csproj \
+            --no-launch-profile -p:SkipNativeBuild=true -p:NuGetAudit=false -- \
+            --filter-class '*.WebPubSubCallbackPublishVerification' \
+            --filter-class '*.AzureWebPubSubExtensionsTests' \
+            --filter-not-trait 'quarantined=true' --filter-not-trait 'outerloop=true'
