@@ -1,0 +1,23 @@
+name: Web PubSub callback verification
+on:
+  push:
+    branches: [validation/webpubsub-23047]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DOTNET_ROOT: ${{ github.workspace }}/.dotnet
+      MSBUILDTERMINALLOGGER: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Restore pinned SDK and deployment test dependencies
+        run: |
+          ./restore.sh -projects "$PWD/tests/Aspire.Deployment.EndToEnd.Tests/Aspire.Deployment.EndToEnd.Tests.csproj"
+          echo "$PWD/.dotnet" >> "$GITHUB_PATH"
+      - name: Build the deployment test project
+        run: dotnet build tests/Aspire.Deployment.EndToEnd.Tests/Aspire.Deployment.EndToEnd.Tests.csproj -p:SkipNativeBuild=true -p:NuGetAudit=false
+      - name: Exercise the generated callback app with a local Web PubSub protocol fixture
+        run: python3 eng/validation/webpubsub-23047-smoke.py tests/Aspire.Deployment.EndToEnd.Tests/AzureWebPubSubDeploymentTests.cs
